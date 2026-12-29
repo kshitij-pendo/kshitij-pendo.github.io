@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Share Replays Outside Pendo · System Design & Architecture</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --dark: #0b1120;
+      --dark-border: rgba(255, 255, 255, 0.1);
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-dim: #64748b;
+      --border: #e2e8f0;
+      --pendo: #ec2059;
+      --pendo-soft: #fff1f5;
+      --teal: #0d9488;
+      --teal-soft: #f0fdfa;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --radius: 16px;
+      --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    code, .mono { font-family: 'JetBrains Mono', monospace; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 24px;
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f59e0b, #14b8a6);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.8);
+    }
+    .nav-links { display: flex; gap: 4px; flex-wrap: wrap; }
+    .nav-links a {
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+
+    .hero {
+      background:
+        radial-gradient(760px 380px at 10% 0%, rgba(245, 158, 11, 0.24), transparent 62%),
+        radial-gradient(700px 420px at 88% 10%, rgba(13, 148, 136, 0.28), transparent 62%),
+        radial-gradient(500px 300px at 50% 100%, rgba(236, 32, 89, 0.16), transparent 65%),
+        var(--dark);
+      color: #fff;
+      padding: 58px 24px 54px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #e2e8f0;
+      margin-bottom: 16px;
+    }
+    .hero h1 {
+      font-size: clamp(30px, 4.2vw, 48px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      max-width: 840px;
+      margin-bottom: 14px;
+    }
+    .hero h1 span {
+      background: linear-gradient(95deg, #fbbf24 0%, #2dd4bf 55%, #fb7185 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      color: #cbd5e1;
+      font-size: 16.5px;
+      max-width: 740px;
+      margin-bottom: 28px;
+    }
+    .hero-pills { display: flex; gap: 12px; flex-wrap: wrap; }
+    .hero-pill {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+    .hero-pill strong { color: #fff; }
+
+    section { padding: 54px 24px; }
+    section + section { border-top: 1px solid var(--border); }
+    .kicker {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--teal);
+      margin-bottom: 6px;
+    }
+    h2 {
+      font-size: clamp(23px, 2.8vw, 31px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+    .sec-lead {
+      color: var(--ink-muted);
+      font-size: 15px;
+      max-width: 720px;
+      margin-bottom: 26px;
+    }
+
+    .ps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .card.problem-card { border-top: 4px solid var(--red); }
+    .card.solution-card { border-top: 4px solid var(--teal); }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .tag-red { background: var(--red-soft); color: var(--red); }
+    .tag-teal { background: var(--teal-soft); color: var(--teal); }
+    .tag-amber { background: var(--amber-soft); color: var(--amber); }
+    .tag-pendo { background: var(--pendo-soft); color: var(--pendo); }
+    .tag-green { background: var(--emerald-soft); color: var(--emerald); }
+    .card h3 { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+    .clean-list { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: var(--ink-muted); }
+    .clean-list li { display: flex; gap: 10px; align-items: flex-start; }
+    .dot-icon {
+      width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; margin-top: 2px;
+    }
+    .di-red { background: var(--red-soft); color: var(--red); }
+    .di-teal { background: var(--teal-soft); color: var(--teal); }
+
+    /* Interactive Animated Stage */
+    .stage-shell {
+      background: var(--dark);
+      border-radius: 20px;
+      padding: 24px;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 60px -20px rgba(11, 17, 32, 0.45);
+    }
+    .stage-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--dark-border);
+    }
+    .scenario-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+      padding: 7px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.18s ease;
+    }
+    .tab-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #d97706, #0d9488);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(13, 148, 136, 0.35);
+    }
+    .play-controls { display: flex; gap: 8px; }
+    .ctrl-btn {
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .ctrl-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+    .diagram-canvas {
+      background: radial-gradient(600px 300px at 50% 0%, rgba(13, 148, 136, 0.16), transparent 70%), #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 16px;
+      overflow-x: auto;
+      margin-bottom: 18px;
+    }
+    .diagram-canvas svg { width: 100%; min-width: 820px; height: auto; display: block; }
+    .node-box {
+      fill: #1e293b;
+      stroke: rgba(148, 163, 184, 0.28);
+      stroke-width: 1.5;
+      transition: all 0.35s ease;
+      cursor: pointer;
+    }
+    .node-box.active {
+      fill: #134e4a;
+      stroke: #2dd4bf;
+      stroke-width: 2.5;
+      filter: drop-shadow(0 0 12px rgba(45, 212, 191, 0.45));
+    }
+    .node-box.done { fill: #0f2922; stroke: #10b981; stroke-width: 2; }
+    .node-box.blocked {
+      fill: #450a0a;
+      stroke: #ef4444;
+      stroke-width: 2.5;
+      filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.45));
+    }
+    .flow-line {
+      fill: none;
+      stroke: rgba(148, 163, 184, 0.25);
+      stroke-width: 2.5;
+      stroke-dasharray: 6 6;
+    }
+    .flow-line.active { stroke: #2dd4bf; stroke-width: 3; animation: dashFlow 0.9s linear infinite; }
+    .flow-line.amber { stroke: #fbbf24; stroke-width: 3; animation: dashFlow 0.9s linear infinite; }
+    .flow-line.red { stroke: #ef4444; stroke-width: 3; animation: dashFlow 0.9s linear infinite; }
+    @keyframes dashFlow { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
+    .stage-footer { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    .narration-box, .live-metrics {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--dark-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .step-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #2dd4bf;
+      margin-bottom: 6px;
+    }
+    .narration-box h4 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+    .narration-box p { font-size: 13.5px; color: #cbd5e1; }
+    .audit-box {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(45, 212, 191, 0.25);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #5eead4;
+      margin-top: 8px;
+      word-break: break-word;
+    }
+
+    /* Interactive 5-Gate Simulator */
+    .gate-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 20px;
+      margin-top: 24px;
+    }
+    .switch-list { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+    .switch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .switch-btn {
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: none;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: 'JetBrains Mono', monospace;
+      transition: all 0.15s ease;
+    }
+    .sw-ok { background: var(--emerald-soft); color: var(--emerald); }
+    .sw-bad { background: var(--red-soft); color: var(--red); }
+
+    .verdict-box {
+      border-radius: 14px;
+      padding: 18px;
+      border: 1px solid var(--border);
+      margin-top: 12px;
+      transition: all 0.25s ease;
+    }
+    .verdict-box.allow { background: var(--emerald-soft); border-color: #6ee7b7; }
+    .verdict-box.deny { background: var(--red-soft); border-color: #fca5a5; }
+    .http-pill {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .hp-ok { background: #059669; color: #fff; }
+    .hp-bad { background: #dc2626; color: #fff; }
+
+    .strip-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .strip-chip {
+      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+    .strip-chip strong { color: var(--ink); }
+
+    /* Architecture */
+    .arch-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .arch-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .arch-col:hover, .arch-col.focused { transform: translateY(-3px); border-color: var(--teal); }
+    .arch-num {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--teal);
+      margin-bottom: 6px;
+    }
+    .arch-col h3 { font-size: 16px; font-weight: 800; margin-bottom: 10px; }
+    .arch-items { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+    .arch-items li { background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; }
+    .arch-items strong { display: block; color: var(--ink); font-size: 12.5px; margin-bottom: 2px; }
+
+    .guardrail-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 20px; }
+    .guard-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .guard-val { font-size: 20px; font-weight: 800; color: var(--teal); font-family: 'JetBrains Mono', monospace; }
+    .guard-label { font-size: 12.5px; color: var(--ink-muted); margin-top: 3px; }
+
+    /* Impact */
+    .impact-top { display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 20px; }
+    .meter-card {
+      background: var(--dark);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .meter-row {
+      display: grid;
+      grid-template-columns: 118px 1fr 44px;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 10px;
+    }
+    .bar-bg { height: 11px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1); }
+    .impact-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .impact-mini { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
+    .impact-mini h4 { font-size: 14.5px; font-weight: 800; margin-bottom: 5px; }
+    .impact-mini p { font-size: 13px; color: var(--ink-muted); }
+
+    /* Customers */
+    .cust-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .cust-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cust-card h3 { font-size: 16.5px; font-weight: 800; }
+    .cust-card p { font-size: 13.5px; color: var(--ink-muted); }
+    .cust-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 8px; }
+    .cust-chip {
+      font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 8px;
+      background: var(--surface-soft); color: var(--ink); border: 1px solid var(--border);
+    }
+
+    footer {
+      text-align: center;
+      padding: 28px 24px 44px;
+      font-size: 12.5px;
+      color: var(--ink-dim);
+      border-top: 1px solid var(--border);
+      background: #fff;
+    }
+
+    @media (max-width: 960px) {
+      .ps-grid, .stage-footer, .gate-grid, .arch-grid, .guardrail-strip, .impact-top, .impact-cards, .cust-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brand-dot"></span><span>Session Replay · Share Replays Outside Pendo</span></div>
+      <div class="nav-links">
+        <a href="#problem-solution">Problem &amp; Solution</a>
+        <a href="#system-design">System Design</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#impact">Pendo Impact</a>
+        <a href="#customers">Customers</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="container">
+      <div class="eyebrow">System Design Artifact · Enterprise-Safe External Sharing</div>
+      <h1>Share Replay Clips <span>Outside Pendo</span> Safely by Default</h1>
+      <p class="hero-sub">
+        Let teams hand a view-only, password-protected, auto-expiring clip link to anyone outside Pendo while admins keep two-lock opt-in, instant kill switches, and full audit logs.
+      </p>
+      <div class="hero-pills">
+        <div class="hero-pill"><strong>Two Locks:</strong> Off by Default (Sub + App Admin Opt-In)</div>
+        <div class="hero-pill"><strong>Crypto:</strong> 256-bit #Fragment Token + bcrypt + AES-GCM Cookie</div>
+        <div class="hero-pill"><strong>Viewer:</strong> Playback Only (No IDs, Logs, or Downloads)</div>
+        <div class="hero-pill"><strong>Governance:</strong> Every Action in Customer Audit Export</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 1. Problem & Solution -->
+  <section id="problem-solution">
+    <div class="container">
+      <div class="kicker">01 · Problem &amp; Solution</div>
+      <h2>Safe External Proof Without Seat Walls or Data Leaks</h2>
+      <p class="sec-lead">Why sharing outside Pendo is blocked today, and how a security-first clip architecture solves both collaboration and compliance.</p>
+
+      <div class="ps-grid">
+        <div class="card problem-card">
+          <span class="tag tag-red">The Problem</span>
+          <h3>Every Replay Link Demands a Pendo Login</h3>
+          <ul class="clean-list">
+            <li><span class="dot-icon di-red">1</span><span><strong>Blocked handoffs:</strong> Engineers without Pendo seats, executives, support partners, and agencies cannot watch a bug clip.</span></li>
+            <li><span class="dot-icon di-red">2</span><span><strong>Internal links aren't share-safe:</strong> Today's replay context IDs are deterministic, guessable hashes with no expiry or revocation.</span></li>
+            <li><span class="dot-icon di-red">3</span><span><strong>Security stalled earlier attempts:</strong> Open links or password-only links without expiry, strict scoping, and audit logs fail enterprise security reviews.</span></li>
+            <li><span class="dot-icon di-red">4</span><span><strong>No separate player portal:</strong> Earlier plans required rebuilding the replay player in a separate portal app, adding months of delay.</span></li>
+          </ul>
+        </div>
+
+        <div class="card solution-card">
+          <span class="tag tag-teal">The Solution</span>
+          <h3>Revocable Clip Links + View-Only Player + Audit Trail</h3>
+          <ul class="clean-list">
+            <li><span class="dot-icon di-teal">1</span><span><strong>Off by default (2 locks):</strong> An admin must opt in at both Subscription and App levels (with risk confirmation modals and low-privacy warnings).</span></li>
+            <li><span class="dot-icon di-teal">2</span><span><strong>Clips as the clean unit:</strong> Shares a bounded saved clip with a 256-bit random <code>#token</code> (never logged), strong bcrypt password, and 7-day default expiry (30 max).</span></li>
+            <li><span class="dot-icon di-teal">3</span><span><strong>Playback-only isolation:</strong> Reuses Pendo's own player on a public route in strict external mode: masking stays intact, zero IDs, zero event logs, zero downloads.</span></li>
+            <li><span class="dot-icon di-teal">4</span><span><strong>Full customer audit &amp; kill switch:</strong> Every create, unlock, failed attempt, view, and revoke writes an <code>[AUDIT]</code> line straight into the customer's audit export.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Animated System Design -->
+  <section id="system-design">
+    <div class="container">
+      <div class="kicker">02 · Interactive System Design</div>
+      <h2>Animated Security Lifecycle: Share, Unlock, Defend &amp; Revoke</h2>
+      <p class="sec-lead">Walk through the happy path, a live brute-force password attack, and an instant admin kill switch.</p>
+
+      <div class="stage-shell">
+        <div class="stage-controls">
+          <div class="scenario-tabs">
+            <button class="tab-btn active" data-scenario="happy">Happy Path (Create &amp; Watch)</button>
+            <button class="tab-btn" data-scenario="attack">Brute-Force Attack Blocked</button>
+            <button class="tab-btn" data-scenario="revoke">Instant Admin Kill Switch</button>
+          </div>
+          <div class="play-controls">
+            <button class="ctrl-btn" id="btnPrev">Prev</button>
+            <button class="ctrl-btn" id="btnPlay">Pause</button>
+            <button class="ctrl-btn" id="btnNext">Next</button>
+          </div>
+        </div>
+
+        <div class="diagram-canvas">
+          <svg viewBox="0 0 980 275" xmlns="http://www.w3.org/2000/svg">
+            <path id="l1" class="flow-line" d="M 155 100 L 195 100" />
+            <path id="l2" class="flow-line" d="M 340 100 L 380 100" />
+            <path id="l3" class="flow-line" d="M 535 100 L 575 100" />
+            <path id="l4" class="flow-line" d="M 730 100 L 770 100" />
+            <path id="l5" class="flow-line" d="M 652 148 L 652 195" />
+
+            <!-- Node 1: Admin 2-Lock -->
+            <g data-step="0" class="svg-node">
+              <rect id="n0" class="node-box" x="15" y="55" width="140" height="92" rx="14" />
+              <text x="85" y="84" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="800">1. Admin 2-Lock</text>
+              <text x="85" y="104" text-anchor="middle" fill="#94a3b8" font-size="11">Sub + App Opt-In</text>
+              <text x="85" y="123" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="JetBrains Mono">Max Days (1-30d)</text>
+            </g>
+
+            <!-- Node 2: Sharer Create -->
+            <g data-step="1" class="svg-node">
+              <rect id="n1" class="node-box" x="195" y="55" width="145" height="92" rx="14" />
+              <text x="267" y="84" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="800">2. Create Link</text>
+              <text x="267" y="104" text-anchor="middle" fill="#94a3b8" font-size="11">Save Clip · 256-bit</text>
+              <text x="267" y="123" text-anchor="middle" fill="#2dd4bf" font-size="10" font-family="JetBrains Mono">SHA-256 + bcrypt</text>
+            </g>
+
+            <!-- Node 3: Public Unlock -->
+            <g data-step="2" class="svg-node">
+              <rect id="n2" class="node-box" x="380" y="55" width="155" height="92" rx="14" />
+              <text x="457" y="84" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="800">3. Public Unlock</text>
+              <text x="457" y="104" text-anchor="middle" fill="#94a3b8" font-size="11">POST #token + pass</text>
+              <text x="457" y="123" text-anchor="middle" fill="#f472b6" font-size="10" font-family="JetBrains Mono">5/15m · Lock at 10</text>
+            </g>
+
+            <!-- Node 4: 5-Gate Middleware -->
+            <g data-step="3" class="svg-node">
+              <rect id="n3" class="node-box" x="575" y="55" width="155" height="92" rx="14" />
+              <text x="652" y="84" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="800">4. 5-Gate Guard</text>
+              <text x="652" y="104" text-anchor="middle" fill="#94a3b8" font-size="11">AES-GCM Cookie</text>
+              <text x="652" y="123" text-anchor="middle" fill="#38bdf8" font-size="10" font-family="JetBrains Mono">Every Request</text>
+            </g>
+
+            <!-- Node 5: External Player -->
+            <g data-step="4" class="svg-node">
+              <rect id="n4" class="node-box" x="770" y="55" width="195" height="92" rx="14" />
+              <text x="867" y="84" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="800">5. View-Only Player</text>
+              <text x="867" y="104" text-anchor="middle" fill="#94a3b8" font-size="11">Playback Only · No IDs</text>
+              <text x="867" y="123" text-anchor="middle" fill="#34d399" font-size="10" font-family="JetBrains Mono">No-Store · No SW</text>
+            </g>
+
+            <!-- Node 6: Audit Export -->
+            <g data-step="4" class="svg-node">
+              <rect id="n5" class="node-box" x="520" y="195" width="445" height="62" rx="14" />
+              <text x="742" y="221" text-anchor="middle" fill="#f8fafc" font-size="12.5" font-weight="800">Customer Audit Log Export (BigQuery)</text>
+              <text x="742" y="241" text-anchor="middle" fill="#5eead4" font-size="10.5" font-family="JetBrains Mono">[AUDIT] create · unlock · fail · view · revoke</text>
+            </g>
+
+            <!-- Status Box -->
+            <rect x="15" y="195" width="480" height="62" rx="12" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)" />
+            <circle id="stDot" cx="40" cy="226" r="7" fill="#2dd4bf" />
+            <text id="stText" x="58" y="231" fill="#e2e8f0" font-size="12" font-weight="600">Loading...</text>
+          </svg>
+        </div>
+
+        <div class="stage-footer">
+          <div class="narration-box">
+            <div class="step-badge" id="stepBadge">STEP 1 OF 5</div>
+            <h4 id="stepTitle">Admin Two-Lock Opt-In</h4>
+            <p id="stepDesc"></p>
+          </div>
+          <div class="live-metrics">
+            <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:#94a3b8; letter-spacing:0.06em;">Live Audit Log Stream</div>
+            <div class="audit-box" id="auditPreview"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive 5-Gate Middleware Tester + What Viewer Sees vs Hidden -->
+      <div class="gate-grid">
+        <div class="card">
+          <span class="tag tag-teal">Interactive Per-Request Gate Simulator</span>
+          <h3>Test the 5 Checks Run on Every Viewer Call</h3>
+          <p style="font-size:13px; color:var(--ink-muted);">Flip any switch below. If even one condition fails, the viewer receives one generic <code>410 Unavailable</code> so attackers can never probe why.</p>
+
+          <div class="switch-list" id="gateSwitches"></div>
+
+          <div class="verdict-box allow" id="gateVerdict">
+            <span class="http-pill hp-ok" id="gateCode">200 OK · STREAM CLIP</span>
+            <p style="font-size:13px; color:var(--ink);" id="gateMsg">All 5 server gates passed. Streaming server-verified clip shards with No-Store headers.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <span class="tag tag-amber">Strict Data Minimization</span>
+          <h3>What the External Viewer Sees vs. Stripped</h3>
+          <p style="font-size:13px; color:var(--ink-muted);">Reuses Pendo's own player in isolated external mode, removing every piece of metadata and disabling local caching.</p>
+
+          <div class="strip-grid">
+            <div class="strip-chip" style="background:var(--emerald-soft); border-color:#6ee7b7;">
+              <strong style="color:var(--emerald);">Included (Minimal)</strong><br>
+              Masked playback video<br>
+              Clip duration &amp; scrub bar<br>
+              "Shared from Company" banner<br>
+              Expiry date notice
+            </div>
+            <div class="strip-chip" style="background:var(--red-soft); border-color:#fca5a5;">
+              <strong style="color:var(--red);">Strictly Stripped</strong><br>
+              Visitor, Account, Sub &amp; App IDs<br>
+              Event Log &amp; Dev Logs<br>
+              AI Summary &amp; Metadata<br>
+              Downloads, Service Worker &amp; Nav
+            </div>
+          </div>
+
+          <div style="margin-top:14px; padding:12px 14px; border-radius:10px; background:var(--amber-soft); border:1px solid #fde68a; font-size:12.5px; color:#92400e;">
+            <strong>Privacy Transparency:</strong> Capture-time browser masking stays intact. If an app was recorded in low-privacy mode (unmasked page text), admins and sharers see an explicit warning before turning sharing on or creating links.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Architecture -->
+  <section id="architecture">
+    <div class="container">
+      <div class="kicker">03 · System Architecture</div>
+      <h2>Defense-in-Depth Across Four Clean Layers</h2>
+      <p class="sec-lead">Combines revocable server-side tokens, encrypted short-lived cookies, isolated public routes, and zero-plumbing customer audit logs.</p>
+
+      <div class="arch-grid">
+        <div class="arch-col focused">
+          <div class="arch-num">Layer 01 · Governance</div>
+          <h3>Admin &amp; Sharer Controls</h3>
+          <ul class="arch-items">
+            <li><strong>Two-Lock Opt-In</strong>Both Subscription flag and Per-App flag default OFF, each requiring a risk confirm modal.</li>
+            <li><strong>Expiry Ceiling</strong>Admin configures max link lifetime (1 to 30 days, default 7), enforced server-side.</li>
+            <li><strong>Shared Links Table</strong>Per-app admin console to inspect view counts, revoke any link, or click Revoke All.</li>
+          </ul>
+        </div>
+
+        <div class="arch-col">
+          <div class="arch-num">Layer 02 · Cryptography</div>
+          <h3>Token, Password &amp; Cookie</h3>
+          <ul class="arch-items">
+            <li><strong>Fragment Token</strong>256-bit random secret stays in URL <code>#fragment</code> (never hits server logs or referrers). Stored only as SHA-256 global key.</li>
+            <li><strong>Password Security</strong>Generated by default (or 12+ char strong custom), stored only as bcrypt hash, shown once.</li>
+            <li><strong>KMS AES-GCM Cookie</strong><code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Strict</code>, path-scoped to share routes, max 12h, invalidated on password change.</li>
+          </ul>
+        </div>
+
+        <div class="arch-col">
+          <div class="arch-num">Layer 03 · Public Gateway</div>
+          <h3>Hardened Viewer API</h3>
+          <ul class="arch-items">
+            <li><strong>Isolated Route Group</strong><code>/public/sr-share/*</code> runs outside login middleware with <code>NoIndex</code>, <code>NoReferrer</code>, <code>NoStore</code>, <code>frame-ancestors 'none'</code>, no CORS.</li>
+            <li><strong>Server-Scoped Shards</strong>Streams clip shards using server <code>clip.RecordingIds</code>, ignoring any client-supplied IDs.</li>
+            <li><strong>Brute-Force Shield</strong>Fail-closed token buckets: 5 unlocks/15m per link, 30/hr per IP, hard lockout after 10 fails.</li>
+          </ul>
+        </div>
+
+        <div class="arch-col">
+          <div class="arch-num">Layer 04 · Isolation &amp; Audit</div>
+          <h3>Player &amp; Compliance Trail</h3>
+          <ul class="arch-items">
+            <li><strong>External Mode Player</strong>Global main-ui route skips login redirect and service worker registration so zero assets cache on viewer devices.</li>
+            <li><strong>Automatic Revocation</strong>Links die automatically when a clip is deleted, hits GDPR/retention cleanup, or either admin flag toggles off.</li>
+            <li><strong>Customer Audit Export</strong>Every lifecycle event writes <code>[AUDIT]</code> lines (with salted IP hash) directly into BigQuery customer exports.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="guardrail-strip">
+        <div class="guard-card">
+          <div class="guard-val">256-bit</div>
+          <div class="guard-label">Random fragment token (SHA-256 stored)</div>
+        </div>
+        <div class="guard-card">
+          <div class="guard-val">7d / 30d</div>
+          <div class="guard-label">Default / hard maximum link expiry</div>
+        </div>
+        <div class="guard-card">
+          <div class="guard-val">5 / 15m</div>
+          <div class="guard-label">Unlock rate limit (locks at 10 fails)</div>
+        </div>
+        <div class="guard-card">
+          <div class="guard-val">&le; 60s</div>
+          <div class="guard-label">Cache TTL backstop (busted on revoke)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. How It Moves the Needle -->
+  <section id="impact">
+    <div class="container">
+      <div class="kicker">04 · Moving the Needle for Pendo</div>
+      <h2>Turns a Security Blocker Into an Enterprise Differentiator</h2>
+      <p class="sec-lead">Closes the sharing gap with FullStory and PostHog while beating both on enterprise governance, expiry defaults, and auditability.</p>
+
+      <div class="impact-top">
+        <div class="meter-card">
+          <div>
+            <span class="tag tag-teal" style="background:rgba(13,148,136,0.28); color:#5eead4;">Competitive Score Impact</span>
+            <h3 style="font-size:20px; margin-top:6px;">Sharing &amp; Bug Handoff (Out of 5.0)</h3>
+            <p style="font-size:13px; color:#94a3b8; margin-top:4px;">Unlocks external sharing while giving security teams the expiry, revoke, and audit controls competitors miss.</p>
+          </div>
+          <div>
+            <div class="meter-row">
+              <span>Pendo Today</span>
+              <div class="bar-bg"><div class="bar-fill" style="width:50%; background:#64748b;"></div></div>
+              <span>2.5</span>
+            </div>
+            <div class="meter-row">
+              <span style="color:#5eead4;">Pendo Safe Share</span>
+              <div class="bar-bg"><div class="bar-fill" id="pendoLiftBar" style="width:50%; background:linear-gradient(90deg,#f59e0b,#14b8a6);"></div></div>
+              <span id="pendoLiftNum" style="color:#5eead4;">2.5</span>
+            </div>
+            <div class="meter-row">
+              <span>FullStory</span>
+              <div class="bar-bg"><div class="bar-fill" style="width:86%; background:#7c3aed;"></div></div>
+              <span>4.3</span>
+            </div>
+            <div class="meter-row">
+              <span>PostHog</span>
+              <div class="bar-bg"><div class="bar-fill" style="width:96%; background:#d97706;"></div></div>
+              <span>4.8</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="impact-cards">
+          <div class="impact-mini">
+            <h4>Wins Enterprise Security Reviews</h4>
+            <p>Default expiry, zero downloadable video files, 2-lock opt-in, and built-in audit exports win regulated buyers.</p>
+          </div>
+          <div class="impact-mini">
+            <h4>Unblocks Non-Seat Collaborators</h4>
+            <p>Developers, executives, support contractors, and partners watch bug proof in 10 seconds with zero seat friction.</p>
+          </div>
+          <div class="impact-mini">
+            <h4>Organic Product-Led Visibility</h4>
+            <p>Every shared clip showcases Pendo Replay cleanly inside customer orgs, driving organic demand for seats.</p>
+          </div>
+          <div class="impact-mini">
+            <h4>Fast Delivery by Reusing Player</h4>
+            <p>Skips the stalled separate-portal rewrite by running Pendo's proven player in a hardened external mode.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Customers -->
+  <section id="customers">
+    <div class="container">
+      <div class="kicker">05 · Related Customers &amp; Beneficiaries</div>
+      <h2>Built for Compliance Buyers and Cross-Org Handoffs</h2>
+      <p class="sec-lead">Directly addresses enterprise audit asks while giving product, support, and CS teams a safe way to share replay proof.</p>
+
+      <div class="cust-grid">
+        <div class="cust-card">
+          <span class="tag tag-teal">Compliance &amp; Audit Driven</span>
+          <h3>Regulated Enterprise Accounts</h3>
+          <p>Organizations whose security teams actively audit who viewed or shared every replay and demand instant revocation, expiry ceilings, and zero downloadable video exports.</p>
+          <div class="cust-chips">
+            <span class="cust-chip">Geotab</span>
+            <span class="cust-chip">Tealium</span>
+            <span class="cust-chip">Franklin Templeton</span>
+            <span class="cust-chip">State Street</span>
+          </div>
+        </div>
+
+        <div class="cust-card">
+          <span class="tag tag-amber">Bug Triage &amp; Support Handoff</span>
+          <h3>Support &amp; Engineering Orgs</h3>
+          <p>Support teams pasting visual bug evidence into support tools, issue trackers, or Slack where backend engineers or external vendors do not hold Pendo seats.</p>
+          <div class="cust-chips">
+            <span class="cust-chip">GBT Travel</span>
+            <span class="cust-chip">SonicWall</span>
+            <span class="cust-chip">Magnit</span>
+            <span class="cust-chip">RideCo</span>
+          </div>
+        </div>
+
+        <div class="cust-card">
+          <span class="tag tag-pendo">Executive &amp; Partner Proof</span>
+          <h3>Product, CS &amp; Leadership Teams</h3>
+          <p>PMs and Customer Success managers sharing 30-second customer struggle clips with executives, design agencies, or strategic customers safely.</p>
+          <div class="cust-chips">
+            <span class="cust-chip">Enterprise CS</span>
+            <span class="cust-chip">Exec Stakeholders</span>
+            <span class="cust-chip">Agency Partners</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Pendo Session Replay · System Design Artifact · Share Replays Outside Pendo
+  </footer>
+
+  <script>
+    const scenarios = {
+      happy: {
+        steps: [
+          {
+            badge: "STEP 1 OF 5",
+            title: "Admin Unlocks Two Governance Switches",
+            desc: "External sharing is off by default. An admin enables the Subscription flag (setting max expiry, e.g. 7 days) and then the Per-App toggle, confirming the risk modal on both.",
+            banner: "Two-lock opt-in complete: Sub flag ON + App flag ON (max 7d).",
+            audit: "[AUDIT] App 42 externalSharing enabled by admin@co.com (maxDays=7)",
+            nodes: ["active", "", "", "", "", ""],
+            lines: [1]
+          },
+          {
+            badge: "STEP 2 OF 5",
+            title: "Sharer Creates Link (Fragment Token + One-Time Password)",
+            desc: "User saves a bounded clip and creates a share link. Server generates a 256-bit random token, stores only SHA-256(token) and bcrypt(password), and displays link + password once.",
+            banner: "URL: /share/replay#<256-bit-token> (token never hits server logs).",
+            audit: "[AUDIT] Replay share link 9f3c1a2e4b8d created by pm@co.com for clip c_88, expires +7d",
+            nodes: ["done", "active", "", "", "", ""],
+            lines: [1, 2]
+          },
+          {
+            badge: "STEP 3 OF 5",
+            title: "Recipient Unlocks With Password -> AES-GCM Cookie",
+            desc: "External viewer opens the public route (no Pendo login), enters the password, and posts {token, password} in JSON. Server verifies bcrypt and sets a 12h HttpOnly SameSite=Strict cookie.",
+            banner: "Password matched. 12h KMS AES-GCM cookie issued for /public/sr-share.",
+            audit: "[AUDIT] Replay share link 9f3c1a2e4b8d unlocked, ipHash=a48f..., ua=Chrome",
+            nodes: ["done", "done", "active", "", "", ""],
+            lines: [2, 3]
+          },
+          {
+            badge: "STEP 4 OF 5",
+            title: "5-Gate Guard Checks Every Playback Request",
+            desc: "Every metadata, shard, and image call runs RequireShareSession: cookie valid, link active, password epoch unchanged, both flags ON, and clip still exists. Uses server clip.RecordingIds.",
+            banner: "All 5 live gates passed. Streaming bounded clip shards (No-Store).",
+            audit: "[AUDIT] Replay share link 9f3c1a2e4b8d viewed in sub 12 app 42 (1x per session)",
+            nodes: ["done", "done", "done", "active", "", ""],
+            lines: [3, 4, 5]
+          },
+          {
+            badge: "STEP 5 OF 5",
+            title: "Playback-Only Viewer & Customer Audit Export",
+            desc: "Viewer watches masked playback with zero visitor IDs, zero event logs, zero downloads, and no service worker caching. Every audit line flows straight into the customer's BigQuery export.",
+            banner: "DONE: Safe playback delivered + full audit trail recorded.",
+            audit: "[AUDIT] Customer BigQuery Export synced: create -> unlock -> viewed",
+            nodes: ["done", "done", "done", "done", "done", "done"],
+            lines: [4, 5]
+          }
+        ]
+      },
+      attack: {
+        steps: [
+          {
+            badge: "STEP 1 OF 3",
+            title: "Attacker Probes Link With Wrong Passwords",
+            desc: "An unauthorized actor guesses passwords against /public/sr-share/unlock. Constant-time bcrypt always runs even on fake tokens so timing cannot reveal valid links.",
+            banner: "Wrong password attempts 1..5 hit fail-closed Token Bucket...",
+            audit: "[AUDIT] Replay share link 9f3c1a2e4b8d unlock failed (5 in a row), ipHash=e91b...",
+            nodes: ["done", "done", "blocked", "", "", ""],
+            lines: [3],
+            isBlocked: true
+          },
+          {
+            badge: "STEP 2 OF 3",
+            title: "Rate Limit Triggered (429 + Retry-After)",
+            desc: "Attempt #6 within 15 minutes hits the per-link bucket (5/15m) or per-IP bucket (30/hr across all links) and is immediately blocked with HTTP 429.",
+            banner: "BLOCKED (429): Rate limit exceeded per link (5/15m) and per IP (30/hr).",
+            audit: "[AUDIT] Unlock rate-limited on link 9f3c1a2e4b8d (HTTP 429)",
+            nodes: ["done", "done", "blocked", "", "", ""],
+            lines: [3, 5],
+            isBlocked: true
+          },
+          {
+            badge: "STEP 3 OF 3",
+            title: "10 Consecutive Fails -> Hard Lockout (410)",
+            desc: "After 10 failed attempts in a row, the link locks permanently until the sharer resets the password. Every probe returns one generic 410 Unavailable.",
+            banner: "LOCKED (410): Link frozen until password reset. Zero enumeration.",
+            audit: "[AUDIT] Replay share link 9f3c1a2e4b8d locked after 10 consecutive failed unlocks",
+            nodes: ["done", "done", "blocked", "blocked", "", "done"],
+            lines: [3, 5],
+            isBlocked: true
+          }
+        ]
+      },
+      revoke: {
+        steps: [
+          {
+            badge: "STEP 1 OF 3",
+            title: "Viewer Currently Holds a Valid 12h Session Cookie",
+            desc: "An external recipient already unlocked the link earlier and is actively loading playback chunks.",
+            banner: "Active viewer session watching clip via /public/sr-share/clip/payloads.",
+            audit: "[AUDIT] Replay share link 9f3c1a2e4b8d viewed in sub 12 app 42",
+            nodes: ["done", "done", "done", "active", "active", ""],
+            lines: [4]
+          },
+          {
+            badge: "STEP 2 OF 3",
+            title: "Admin Clicks Revoke (or Deletes Clip / Disables Flag)",
+            desc: "An admin hits Revoke (or Revoke All, or toggles the app flag off, or deletes the clip). Server marks the link revoked and immediately busts the cache.",
+            banner: "KILL SWITCH: Link marked revoked & cache busted immediately.",
+            audit: "[AUDIT] Replay share link 9f3c1a2e4b8d revoked by admin@co.com (reason: manual)",
+            nodes: ["active", "done", "done", "blocked", "", "done"],
+            lines: [1, 5],
+            isBlocked: true
+          },
+          {
+            badge: "STEP 3 OF 3",
+            title: "Existing Cookie Rejected on Very Next Request",
+            desc: "Because RequireShareSession validates live state on every single request (not just unlock), the active viewer's next fetch immediately gets 410 Unavailable.",
+            banner: "TERMINATED (410): Active viewer cut off instantly. Audit preserved.",
+            audit: "[AUDIT] Revocation enforced on live viewer cookie (410 unavailable)",
+            nodes: ["done", "done", "done", "blocked", "blocked", "done"],
+            lines: [4, 5],
+            isBlocked: true
+          }
+        ]
+      }
+    };
+
+    let currentScenario = "happy";
+    let stepIdx = 0;
+    let playing = true;
+    let timer = null;
+
+    function renderStep() {
+      const sc = scenarios[currentScenario];
+      if (stepIdx >= sc.steps.length) stepIdx = 0;
+      const st = sc.steps[stepIdx];
+
+      document.getElementById("stepBadge").textContent = st.badge;
+      document.getElementById("stepTitle").textContent = st.title;
+      document.getElementById("stepDesc").textContent = st.desc;
+      document.getElementById("stText").textContent = st.banner;
+      document.getElementById("auditPreview").textContent = st.audit;
+      document.getElementById("stDot").setAttribute("fill", st.isBlocked ? "#ef4444" : (stepIdx === sc.steps.length - 1 ? "#10b981" : "#2dd4bf"));
+
+      for (let i = 0; i < 6; i++) {
+        const cls = st.nodes[i] || "";
+        document.getElementById("n" + i).setAttribute("class", "node-box" + (cls ? " " + cls : ""));
+      }
+      for (let i = 1; i <= 5; i++) {
+        const l = document.getElementById("l" + i);
+        l.setAttribute("class", "flow-line");
+        if (st.lines.includes(i)) {
+          l.classList.add(st.isBlocked ? "red" : (i === 5 ? "amber" : "active"));
+        }
+      }
+    }
+
+    function startTimer() {
+      clearInterval(timer);
+      timer = setInterval(() => {
+        if (!playing) return;
+        const sc = scenarios[currentScenario];
+        stepIdx = (stepIdx + 1) % sc.steps.length;
+        renderStep();
+      }, 3600);
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentScenario = btn.dataset.scenario;
+        stepIdx = 0;
+        renderStep();
+      });
+    });
+
+    document.getElementById("btnPlay").addEventListener("click", () => {
+      playing = !playing;
+      document.getElementById("btnPlay").textContent = playing ? "Pause" : "Play";
+    });
+    document.getElementById("btnNext").addEventListener("click", () => {
+      const sc = scenarios[currentScenario];
+      stepIdx = (stepIdx + 1) % sc.steps.length;
+      renderStep();
+    });
+    document.getElementById("btnPrev").addEventListener("click", () => {
+      const sc = scenarios[currentScenario];
+      stepIdx = (stepIdx - 1 + sc.steps.length) % sc.steps.length;
+      renderStep();
+    });
+    document.querySelectorAll(".svg-node").forEach(g => {
+      g.addEventListener("click", () => {
+        const t = parseInt(g.dataset.step, 10);
+        if (t < scenarios[currentScenario].steps.length) {
+          stepIdx = t;
+          renderStep();
+        }
+      });
+    });
+    document.querySelectorAll(".arch-col").forEach(col => {
+      col.addEventListener("click", () => {
+        document.querySelectorAll(".arch-col").forEach(c => c.classList.remove("focused"));
+        col.classList.add("focused");
+      });
+    });
+
+    // Interactive 5-Gate Middleware Simulator
+    const gates = [
+      { id: "flags", label: "Sub & App Admin Flags Enabled", okText: "BOTH ON", badText: "DISABLED", ok: true },
+      { id: "revoked", label: "Link Revocation Status", okText: "ACTIVE", badText: "REVOKED", ok: true },
+      { id: "expiry", label: "Expiry Window (<= 7d / 30d)", okText: "VALID", badText: "EXPIRED", ok: true },
+      { id: "pwdEpoch", label: "Password Unchanged Since Unlock", okText: "MATCH", badText: "ROTATED", ok: true },
+      { id: "clip", label: "Underlying Clip Still Exists", okText: "EXISTS", badText: "DELETED", ok: true }
+    ];
+
+    function renderGates() {
+      const container = document.getElementById("gateSwitches");
+      container.innerHTML = "";
+      gates.forEach((g, idx) => {
+        const row = document.createElement("div");
+        row.className = "switch-row";
+        row.innerHTML = '<span>' + (idx + 1) + '. ' + g.label + '</span>'
+          + '<button class="switch-btn ' + (g.ok ? "sw-ok" : "sw-bad") + '" data-idx="' + idx + '">'
+          + (g.ok ? g.okText : g.badText) + '</button>';
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll(".switch-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = parseInt(btn.dataset.idx, 10);
+          gates[i].ok = !gates[i].ok;
+          renderGates();
+        });
+      });
+
+      const failed = gates.filter(g => !g.ok);
+      const box = document.getElementById("gateVerdict");
+      const code = document.getElementById("gateCode");
+      const msg = document.getElementById("gateMsg");
+
+      if (failed.length === 0) {
+        box.className = "verdict-box allow";
+        code.className = "http-pill hp-ok";
+        code.textContent = "200 OK · STREAM CLIP";
+        msg.textContent = "All 5 live server gates passed. Streaming server-verified clip shards with No-Store headers.";
+      } else {
+        box.className = "verdict-box deny";
+        code.className = "http-pill hp-bad";
+        code.textContent = '410 GONE · { reason: "unavailable" }';
+        msg.textContent = "Blocked server-side (" + failed.map(f => f.label).join(", ") + "). Viewer sees one generic unavailable screen so link state is never leaked.";
+      }
+    }
+
+    const obs = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          document.getElementById("pendoLiftBar").style.width = "84%";
+          document.getElementById("pendoLiftNum").textContent = "4.2";
+          obs.disconnect();
+        }
+      });
+    }, { threshold: 0.3 });
+    obs.observe(document.getElementById("impact"));
+
+    renderStep();
+    renderGates();
+    startTimer();
+  </script>
+</body>
+</html>

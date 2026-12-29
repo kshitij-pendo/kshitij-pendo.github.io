@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Session Replay · System Design Artifacts</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: rgba(255, 255, 255, 0.05);
+      --card-hover: rgba(255, 255, 255, 0.09);
+      --border: rgba(255, 255, 255, 0.11);
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(800px 420px at 10% 0%, rgba(236, 32, 89, 0.22), transparent 60%),
+        radial-gradient(750px 420px at 90% 10%, rgba(124, 58, 237, 0.24), transparent 60%),
+        var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 64px 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .eyebrow {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #fda4af;
+      background: rgba(236, 32, 89, 0.15);
+      border: 1px solid rgba(236, 32, 89, 0.3);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: clamp(30px, 4vw, 44px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+    }
+    .lead {
+      color: var(--muted);
+      font-size: 16px;
+      max-width: 660px;
+      margin-bottom: 36px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-bottom: 36px;
+    }
+    a.card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    a.card:hover {
+      transform: translateY(-4px);
+      background: var(--card-hover);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .badge {
+      align-self: flex-start;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .b-rose { background: rgba(236, 32, 89, 0.2); color: #fda4af; }
+    .b-blue { background: rgba(37, 99, 235, 0.24); color: #93c5fd; }
+    .b-teal { background: rgba(13, 148, 136, 0.24); color: #5eead4; }
+    h2 { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+    p { font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+    .cta {
+      margin-top: auto;
+      padding-top: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .sub-head {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .links-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .mini-link {
+      text-decoration: none;
+      color: #e2e8f0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+    .mini-link:hover { background: var(--card-hover); }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="eyebrow">Pendo Session Replay</span>
+    <h1>Interactive System Design Artifacts</h1>
+    <p class="lead">Visual architecture walkthroughs, live simulations, competitive impact, and customer value for three upcoming Session Replay capabilities.</p>
+
+    <div class="grid">
+      <a class="card" href="./summarize-replay-sets/">
+        <span class="badge b-rose">AI Insights</span>
+        <h2>Summarize Sets of Replays</h2>
+        <p>One-click async Map-Reduce summaries across 20 filtered sessions with cache reuse, behavior clusters, and Watch First picks.</p>
+        <div class="cta">Open System Design &rarr;</div>
+      </a>
+
+      <a class="card" href="./search-replays-by-url/">
+        <span class="badge b-blue">Zero-Setup Search</span>
+        <h2>Search Replays by Page URL</h2>
+        <p>Instant URL filtering with zero Page tagging by storing clean host + path lists on hourly summary rows.</p>
+        <div class="cta">Open System Design &rarr;</div>
+      </a>
+
+      <a class="card" href="./share-replays-outside-pendo/">
+        <span class="badge b-teal">Enterprise Security</span>
+        <h2>Share Replays Outside Pendo</h2>
+        <p>Two-lock opt-in, 256-bit fragment links, strong passwords, expiry, playback-only isolation, and full audit exports.</p>
+        <div class="cta">Open System Design &rarr;</div>
+      </a>
+    </div>
+
+    <div class="sub-head">Other Published Pages</div>
+    <div class="links-row">
+      <a class="mini-link" href="./session-replay-playbook/">Session Replay Competitive Playbook &rarr;</a>
+      <a class="mini-link" href="./session-replay-evidence-v2/">Session Replay Evidence &rarr;</a>
+    </div>
+  </div>
+</body>
+</html>
